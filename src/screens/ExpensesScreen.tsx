@@ -1,4 +1,5 @@
-import { PlaceholderScreen } from '../components/PlaceholderScreen';
+import { FinanceEntryScreen } from '../components/FinanceEntryScreen';
+
 export function ExpensesScreen() {
-  return <PlaceholderScreen title="Despesas" description="Este espaço receberá a consulta e o cadastro de despesas." />;
+  return <FinanceEntryScreen kind="expense" />;
 }

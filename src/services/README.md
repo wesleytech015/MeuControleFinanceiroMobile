@@ -14,6 +14,10 @@ Variáveis `EXPO_PUBLIC_*` são públicas e incorporadas ao aplicativo. Não col
 
 `ApiError` distingue `configuration`, `http`, `timeout`, `connection` e `invalid_response`. Erros HTTP preservam `status`, `payload` e a mensagem do campo `erro`, quando disponível. Erros de rede não têm status HTTP. Não há repetição automática, login ou persistência de tokens nesta etapa.
 
+## Receitas e despesas (mock)
+
+As telas de receitas e despesas usam `src/mocks/financeEntries.ts` para listar e alterar dados temporários em memória. Os registros iniciais e as alterações não são persistidos ao reiniciar o aplicativo e ainda não representam os contratos da API. Mantenha essa camada isolada da interface até os campos e endpoints do backend serem confirmados.
+
 ## Teste real no Android
 
 1. Ative Node 24, configure o `.env` e inicie o backend separadamente.
