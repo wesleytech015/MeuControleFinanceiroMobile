@@ -1,5 +1,4 @@
-import { FinanceEntryScreen } from '../components/FinanceEntryScreen';
-
+import { TransactionsManager } from '../components/TransactionsManager';
 export function ExpensesScreen() {
-  return <FinanceEntryScreen kind="expense" />;
+  return <TransactionsManager tipo="despesa" />;
 }
