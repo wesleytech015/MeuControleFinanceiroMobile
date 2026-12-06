@@ -1,158 +1,302 @@
-# MeuControleFinanceiroMobile
+<h1 align="center">MeuControle Financeiro Pessoal</h1>
 
-Aplicativo de controle financeiro pessoal desenvolvido em React Native com Expo SDK 58 e TypeScript, integrado ao backend Node.js/Express e ao banco de dados MySQL do MeuControleFinanceiroWeb.
+<p align="center">Controle financeiro pessoal integrado à Web, ao aplicativo Mobile e ao WhatsApp.</p>
+<p align="center"><strong>Projeto Integrador · Análise e Desenvolvimento de Sistemas · SENAI FATESG · 2026</strong></p>
 
-## Objetivo e equipe
+<p align="center">
+  <img alt="React Native" src="https://img.shields.io/badge/React_Native-0.88-0875C1?logo=react&amp;logoColor=white">
+  <img alt="Expo SDK 58" src="https://img.shields.io/badge/Expo-SDK_58-0758C7?logo=expo&amp;logoColor=white">
+  <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-6.0-3178C6?logo=typescript&amp;logoColor=white">
+  <img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-Supabase-336791?logo=postgresql&amp;logoColor=white">
+</p>
 
-Projeto acadêmico de Wesley, Marcus, Eliezer e Davi. A aplicação mobile utiliza autenticação JWT, navegação protegida e persistência segura da sessão. A branch de Dashboard integra a base da equipe com cadastro de usuários e resumo financeiro, preservando as abas Receitas, Despesas e Movimentações.
+## Índice
+
+- [Sobre o projeto](#sobre-o-projeto)
+- [Problema e solução](#problema-e-solução)
+- [Funcionalidades](#funcionalidades)
+- [Arquitetura da solução](#arquitetura-da-solução)
+- [Tecnologias utilizadas](#tecnologias-utilizadas)
+- [Equipe de desenvolvimento](#equipe-de-desenvolvimento)
+- [Estrutura de diretórios](#estrutura-de-diretórios)
+- [Pré-requisitos](#pré-requisitos)
+- [Instalação e execução](#instalação-e-execução)
+- [Variáveis de ambiente](#variáveis-de-ambiente)
+- [Geração do APK Android](#geração-do-apk-android)
+- [Segurança e autenticação](#segurança-e-autenticação)
+- [Git Flow e colaboração](#git-flow-e-colaboração)
+- [Gerenciamento do projeto](#gerenciamento-do-projeto)
+- [Testes e qualidade](#testes-e-qualidade)
+- [Limitações e melhorias futuras](#limitações-e-melhorias-futuras)
+- [Screenshots](#screenshots)
+- [Links úteis](#links-úteis)
+
+## Sobre o projeto
+
+O MeuControle Financeiro Pessoal ajuda a registrar receitas e despesas e a acompanhar o saldo da conta. A solução começou como uma planilha Excel, evoluiu para uma aplicação Web, ganhou um aplicativo Mobile e incorporou um canal de lançamento pelo WhatsApp.
+
+O diferencial é poder usar os três canais com o mesmo backend e banco de dados. Este repositório mantém o aplicativo Mobile e sua configuração de distribuição. A documentação descreve a integração em `develop` após o PR #9. Checkouts anteriores, como `feature/build-apk`, podem ter versões diferentes das dependências e ainda carecer da aba WhatsApp, da pesquisa no histórico e dos filtros incorporados pelo PR.
+
+## Problema e solução
+
+Quando o lançamento fica para depois, pequenas despesas podem ser esquecidas e o saldo consultado deixa de refletir os gastos recentes. A proposta é facilitar o registro no momento da transação. O usuário pode lançar e revisar movimentações no aplicativo ou na Web e, após vincular o número, enviar um lançamento pelo WhatsApp para confirmação na própria conversa. O backend usa a mesma conta para identificar e persistir essas operações.
+
+## Funcionalidades
+
+| Área | Funcionalidades implementadas em `develop` |
+| --- | --- |
+| Conta e sessão | Cadastro, login JWT, restauração da sessão no celular, navegação protegida e logout. |
+| Dashboard | Saldo, receitas e despesas acumulados em todo o período e as cinco movimentações mais recentes. |
+| Receitas e despesas | Cadastro, edição e exclusão de movimentações com confirmação, incluindo descrição, valor, data, categoria e forma de pagamento. |
+| Histórico financeiro | Filtros por mês, categoria e tipo. Busca por descrição, categoria ou forma de pagamento. |
+| Resumo do histórico | Contagem de lançamentos, totais e saldo conforme os filtros aplicados. |
+| WhatsApp | Consulta do vínculo e do número mascarado, geração de código temporário, cópia do comando, atualização do status e desvinculação. |
+| API | Comunicação com o backend compartilhado e tratamento de falhas de rede, sessão e respostas inválidas. |
+
+O vínculo com WhatsApp exige uma sessão real e depende da configuração da integração no backend. Na aba WhatsApp, o usuário informa o número com DDI e DDD, copia o comando temporário e o envia a partir do número informado para o número do projeto. Depois, pode atualizar o status pelo aplicativo.
+
+## Arquitetura da solução
+
+```mermaid
+flowchart TD
+    subgraph canais["Canais de interação"]
+        web["Web · React, Vite e Vercel"]
+        mobile["Mobile · React Native, Expo e TypeScript"]
+        whatsapp["WhatsApp · Meta WhatsApp Cloud API"]
+    end
+
+    subgraph backend["Backend centralizado · Render"]
+        api["Node.js e Express · API REST"]
+        webhook["Webhooks do WhatsApp"]
+        regras["Autenticação e regras de negócio"]
+        api --> regras
+        webhook --> regras
+    end
+
+    subgraph persistencia["Persistência"]
+        banco[("PostgreSQL · Supabase")]
+    end
+
+    web -->|HTTPS| api
+    mobile -->|HTTPS| api
+    whatsapp -->|Notificações HTTPS| webhook
+    webhook -->|Respostas via Cloud API| whatsapp
+    regras --> banco
+```
+
+O aplicativo envia requisições HTTPS à API. O backend autentica a conta, aplica as regras de negócio e concentra o acesso ao PostgreSQL. Os webhooks recebem eventos do WhatsApp, enquanto o aplicativo usa a API REST para gerenciar o vínculo. [Repositório da Web e do backend](https://github.com/wesleytech015/MeuControleFinanceiroWeb)
+
+## Tecnologias utilizadas
+
+As versões Mobile abaixo vêm do `package-lock.json` de `develop`. A Web e o backend têm dependências próprias no repositório MeuControleFinanceiroWeb.
+
+| Tecnologia | Finalidade | Camada |
+| --- | --- | --- |
+| React Native 0.88.1, React 19.3.0 | Componentes e interface do aplicativo | Mobile |
+| Expo SDK 58 (`expo` 58.1.1), TypeScript 6.0.3 | Ambiente de desenvolvimento e tipagem | Mobile |
+| React Navigation 7 (`native` 7.5.1, `bottom-tabs` 7.21.0) | Navegação por abas | Mobile |
+| Expo Secure Store 58.0.3 | Armazenamento da sessão em Android e iOS | Mobile |
+| Expo Clipboard 58.0.4 | Cópia do comando de vínculo | Mobile |
+| Expo Font 58.0.12 | Suporte ao carregamento de fontes, incluindo fontes de ícones | Mobile |
+| React, Vite e Vercel | Interface, build e hospedagem da aplicação Web | Web |
+| Node.js, Express e Render | Execução e hospedagem da API REST e dos webhooks | Backend |
+| PostgreSQL e Supabase | Banco relacional e hospedagem dos dados | Persistência |
+| Meta WhatsApp Cloud API | Recebimento e envio de mensagens | WhatsApp |
+| EAS Build e Android Studio | Compilação em nuvem e teste em emulador, respectivamente | Distribuição e testes |
+| Git, GitHub e Jira | Versionamento, revisão e acompanhamento do trabalho | Colaboração |
+
+## Equipe de desenvolvimento
+
+| Integrante | Responsabilidades principais |
+| --- | --- |
+| Wesley | Liderança técnica, arquitetura, configuração da base, integração, versionamento e distribuição do APK. |
+| Marcus | Dashboard financeiro. |
+| Eliezer | Receitas, despesas e integração com WhatsApp. |
+| Davi | Movimentações, filtros e histórico financeiro. |
+
+## Estrutura de diretórios
+
+Árvore dos principais arquivos em `develop`.
+
+```text
+MeuControleFinanceiroMobile/
+├── assets/                         # Ícones e recursos usados pelo Expo
+├── docs/                           # Contratos e guias de autenticação, Dashboard e segurança
+├── src/
+│   ├── auth/                       # Tipos e validações de formulários
+│   ├── components/                 # Controle de acesso e componentes compartilhados
+│   ├── config/                     # URL da API e modo de autenticação
+│   ├── context/                    # Sessão compartilhada e operações de login e logout
+│   ├── navigation/                 # Navegação por abas
+│   ├── screens/                    # Login, cadastro e telas após autenticação
+│   ├── services/                   # HTTP, sessão, Dashboard, movimentações e WhatsApp
+│   ├── theme/                      # Cores compartilhadas
+│   └── types/                      # Contratos de API, autenticação e navegação
+├── tests/                          # Testes executados pelo Node.js
+├── App.tsx                         # Composição da aplicação
+├── index.ts                        # Ponto de entrada Expo
+├── app.json                        # Configuração do Expo e vínculo EAS
+├── eas.json                        # Perfis de distribuição Android
+├── .env.example                    # Modelo de configuração local
+├── .nvmrc                          # Versão principal do Node.js
+├── package.json                    # Dependências e scripts
+├── package-lock.json               # Versões resolvidas pelo npm
+└── tsconfig.json                    # Configuração TypeScript
+```
 
 ## Pré-requisitos
 
-- Node.js 24 LTS (24.3 ou superior, dentro da versão 24; veja `.nvmrc`) e npm.
-- Git e VS Code.
-- Para Android: celular com Expo Go compatível com o SDK 58. Para testar pelo QR code, mantenha o celular e o computador na mesma rede. Android Studio, JDK e compilação nativa não são necessários nesse fluxo.
-- iOS exige dispositivo compatível ou macOS com simulador para execução nativa local.
+- Node.js 24 LTS, a partir de 24.3 e abaixo de 25, conforme `.nvmrc` e `package.json`, com npm.
+- Git e um editor como VS Code.
+- Expo Go compatível com o SDK 58 para desenvolvimento em dispositivo físico. Para iniciar pelo QR code, conecte o computador e o celular à mesma rede.
+- Android Studio com um dispositivo virtual Android, caso prefira testar no emulador. A compilação em nuvem pelo EAS requer uma conta Expo com acesso ao projeto e pode ser feita sem Android Studio.
+- Para simular iOS localmente, use macOS com o simulador do Xcode.
 
 ## Instalação e execução
 
 ```powershell
 git clone https://github.com/wesleytech015/MeuControleFinanceiroMobile.git
 cd MeuControleFinanceiroMobile
-npm ci
+git switch develop
+npm.cmd ci
 Copy-Item .env.example .env
-npx expo start --go --clear
 ```
 
-Edite o `.env` local antes de iniciar o aplicativo. Não copie nem envie o arquivo para o repositório.
-
-No terminal do Expo, leia o QR code pelo Expo Go no celular conectado à mesma rede.
+Edite o `.env` conforme a seção seguinte e inicie o Expo. Abra o Expo Go no celular Android e leia o QR code.
 
 ```powershell
-npm run android
-npm run ios
-npm run web
-npm run typecheck
-npx expo install --check
-npx expo-doctor
+npx.cmd expo start --go --clear
 ```
 
-`android` e `ios` iniciam o servidor e tentam abrir o app; não geram um build nativo. Para conferir a compilação JavaScript Android sem emulador: `npx expo export --platform android`. Isso não substitui um teste no dispositivo.
+| Objetivo | Comando |
+| --- | --- |
+| Abrir no Android pelo servidor de desenvolvimento | `npm.cmd run android` |
+| Abrir no navegador com React Native Web | `npm.cmd run web` |
+| Abrir no iOS em ambiente compatível | `npm.cmd run ios` |
+| Verificar os tipos | `npm.cmd run typecheck` |
+| Exportar o bundle JavaScript Android | `npx.cmd expo export --platform android` |
 
-## Geração de APK Android
+O modo Web do Expo executa a interface deste repositório no navegador. A aplicação Web integrada à solução tem repositório e implantação próprios. Os comandos de desenvolvimento iniciam o Expo. Para obter um instalador Android, use o fluxo EAS.
 
-O segundo APK (`android.versionCode: 2`, versão `0.1.0`) inclui o ícone personalizado de progresso financeiro, com camadas adaptativas e monocromática para o Android. Também inclui a correção de contraste nos campos de cadastro.
+## Variáveis de ambiente
 
-Use Node.js 24 LTS, npm, uma conta Expo com acesso ao projeto EAS da equipe e um dispositivo Android. Execute os comandos na raiz do projeto. Se precisar instalar o EAS CLI, execute `npm install -g eas-cli`.
-
-```powershell
-eas login
-eas init
-eas build --platform android --profile preview
-```
-
-Execute `eas init` no primeiro vínculo com o EAS. Selecione o projeto existente da equipe ou crie um sob a conta responsável, caso ainda não exista. O comando registra o `extra.eas.projectId` no arquivo de configuração do Expo. Os perfis já estão em `eas.json`, então não é preciso executar `eas build:configure` para gerá-los.
-
-No primeiro build, selecione a chave de assinatura Android já usada pela equipe para esse identificador. Se for a primeira distribuição do aplicativo e ainda não houver chave, o EAS pode gerar e armazenar uma. Mantenha o acesso à chave com a equipe e guarde uma cópia segura fora do repositório.
-
-Quando o build terminar, abra o link do EAS no Android, baixe o APK e abra o arquivo. Se o Android solicitar, permita que o navegador ou gerenciador de arquivos instale apps dessa origem. O APK abre diretamente pelo ícone do aplicativo, sem Expo Go.
-
-Para instalar uma atualização por cima da versão anterior, mantenha o identificador `com.meucontrolefinanceiro.mobile` e a mesma chave de assinatura. Aumente `android.versionCode` em `app.json` antes de gerar cada versão distribuída e abra o novo APK no aparelho para atualizar.
-
-O perfil `preview` aponta para a API do Render em `https://meucontrolefinanceiroweb.onrender.com/api` e usa autenticação real. Cadastros e operações de escrita podem gravar dados no banco PostgreSQL de produção no Supabase. Use dados de teste autorizados. O perfil `production` gera um AAB. Antes de usá-lo, configure a URL HTTPS da API e o modo `api` no ambiente de produção do EAS.
-
-## Configuração local
-
-Use `.env.example` como referência e mantenha as configurações locais em `.env`, que é ignorado pelo Git.
-
-- `EXPO_PUBLIC_API_URL`: URL pública do Express incluindo `/api`. Não inclua credenciais, tokens ou segredos. Exemplo local: `http://192.168.1.100:3000/api`.
-- `EXPO_PUBLIC_AUTH_MODE`: `api` para autenticação JWT real ou `mock` para a sessão de demonstração local.
+No `.env` local, use os valores abaixo para acessar a API hospedada no Render.
 
 ```dotenv
-EXPO_PUBLIC_API_URL=http://192.168.1.100:3000/api
+EXPO_PUBLIC_API_URL=https://meucontrolefinanceiroweb.onrender.com/api
 EXPO_PUBLIC_AUTH_MODE=api
 ```
 
-O modo `mock` só é permitido em `__DEV__`. Não configure `mock` em builds de produção. Em produção, use exclusivamente `api` e uma URL HTTPS.
+- `EXPO_PUBLIC_API_URL` é a URL base do Express com o sufixo `/api`. Em desenvolvimento, para acessar um backend local em aparelho físico, use o IPv4 acessível do computador e a porta do serviço. No emulador Android, `10.0.2.2` aponta para o computador host. HTTP local só é aceito em desenvolvimento.
+- `EXPO_PUBLIC_AUTH_MODE` seleciona `api` para autenticação real ou `mock` para demonstração em desenvolvimento. O mock usa sessão sem JWT e os recursos financeiros e de vínculo exigem sessão API.
 
-### Segurança de rede
+Reinicie o Expo após editar o arquivo. As variáveis `EXPO_PUBLIC_*` são incorporadas ao aplicativo. Mantenha senhas, JWTs, chaves e segredos em armazenamento apropriado e preserve o `.env` fora do Git.
 
-Em desenvolvimento, HTTP é permitido apenas para hosts locais ou endereços privados utilizados na rede local. Em builds de produção, `EXPO_PUBLIC_API_URL` deve usar HTTPS; credenciais e JWT não devem trafegar por HTTP. As variáveis `EXPO_PUBLIC_*` são incorporadas ao bundle e não são apropriadas para armazenar segredos.
+## Geração do APK Android
 
-## Autenticação e sessão
+Use a branch `develop` atualizada para gerar builds de homologação a partir do código integrado. O projeto já está vinculado ao EAS por `extra.eas.projectId` em `app.json`. Com uma conta Expo autorizada, execute na raiz do projeto.
 
-A implementação separa o contrato real da API do modo de demonstração:
-
-- `api` envia `POST /login` com `email` e `senha` ao backend. Uma resposta válida cria uma sessão com o JWT e o usuário recebido.
-- `mock` aceita exclusivamente as credenciais de demonstração configuradas no código de desenvolvimento. Não faz requisições HTTP e cria uma sessão explicitamente marcada como `mock`, sem JWT falso.
-
-A sessão é validada, serializada e persistida com `expo-secure-store`. A leitura na inicialização restaura sessões válidas, remove sessões incompatíveis com o modo atual ou com formato inválido e mantém o estado protegido em falhas nativas temporárias. Sessões com `exp` vencido são removidas localmente. O backend continua sendo a autoridade sobre a validade efetiva do JWT.
-
-O logout remove localmente a sessão armazenada e não revoga o JWT no servidor. O backend atual não oferece refresh token nem revogação de token. Quando houver novas chamadas protegidas, o fluxo futuro deverá anexar `Authorization: Bearer <token>`; o `httpClient` atual ainda não faz essa inclusão automaticamente.
-
-O login JWT real ainda não foi validado funcionalmente porque o banco MySQL da Aiven estava temporariamente indisponível. Os cenários do modo mock foram validados no Samsung Galaxy A54 com Expo Go SDK 58.
-
-## Estrutura
-
-```text
-src/
-  components/       # AuthGate, LogoutButton e componentes compartilhados
-  config/           # configuração da API e dos modos de autenticação
-  context/          # AuthContext e estados da sessão
-  navigation/       # abas Início, Receitas, Despesas e Movimentações
-  screens/          # telas financeiras e LoginScreen
-  services/         # cliente HTTP, login e armazenamento seguro
-  theme/            # cores compartilhadas
-  types/            # contratos de autenticação e navegação
+```powershell
+npx eas-cli login
+npx eas-cli build --platform android --profile preview
 ```
 
-O `AuthGate` impede o acesso à navegação financeira sem uma sessão válida. O [LogoutButton](./src/components/LogoutButton.tsx) chama o logout do contexto compartilhado. `LoginScreen` permite abrir o cadastro em `RegisterScreen` no modo API; após criar a conta, retorna ao login com o e-mail preenchido.
+No PowerShell, use `npx.cmd` se a execução de scripts estiver bloqueada.
 
-## Dashboard e cadastro
+| Perfil | Artefato | Uso |
+| --- | --- | --- |
+| `preview` | APK | Distribuição interna e instalação direta no Android, independente do Expo Go. |
+| `production` | AAB | Distribuição pela Google Play. Configure a URL HTTPS e o modo `api` no ambiente correspondente do EAS antes de compilar. |
 
-A tela Início exibe saldo, receitas, despesas e as cinco movimentações mais recentes com `GET /api/transacoes` e o JWT real. Os totais abrangem todo o período cadastrado. No modo mock, a tela informa que é necessária uma conta real e não consulta dados financeiros. A URL passa pela mesma validação de rede da base da equipe.
+A compilação ocorre na nuvem. Quando terminar, o Expo disponibiliza um link para baixar o artefato.
 
-O cadastro usa `POST /api/usuarios` pelo cliente HTTP compartilhado, apenas no modo API. Consulte [autenticação e cadastro](docs/autenticacao-mobile.md) e [Dashboard](docs/dashboard-mobile.md). Execute `npm test` e `npm run typecheck` antes do PR. Sessões da implementação local anterior não são migradas; entre novamente após atualizar.
+1. **Dispositivo físico** — abra o link no Android, baixe o APK e abra o arquivo. Se solicitado, autorize a instalação de aplicativos pela origem usada para abrir o arquivo.
+2. **Emulador** — inicie um dispositivo virtual no Android Studio, baixe o APK e arraste o arquivo para a janela do emulador.
+3. **Atualização** — mantenha o identificador `com.meucontrolefinanceiro.mobile`, reutilize a chave de assinatura Android da equipe e aumente `android.versionCode` em relação à instalação anterior. O EAS lê esse valor de `app.json` porque `appVersionSource` é `local`. Instale o novo APK sobre a versão anterior e guarde a chave de assinatura fora do repositório.
+
+O perfil `preview` usa a API do Render com autenticação real. Cadastros e movimentações podem gravar dados no PostgreSQL de produção. Use dados de teste autorizados. [Guia de APK do Expo](https://docs.expo.dev/build-reference/apk/)
+
+## Segurança e autenticação
+
+| Responsabilidade | Implementação |
+| --- | --- |
+| Aplicativo | Cadastro em `POST /api/usuarios` e login em `POST /api/login`. A navegação é protegida pelo contexto de autenticação, que verifica o formato, a origem e a expiração disponível na sessão ao restaurá-la. |
+| Aplicativo | Sessão em Expo Secure Store no Android e no iOS. Na execução Web do Expo, a sessão fica em memória e precisa ser recriada após recarregar a página. |
+| Aplicativo | URL HTTPS obrigatória em builds de produção. Dashboard, movimentações e WhatsApp enviam `Authorization: Bearer <token>` nas chamadas protegidas. Cada serviço fornece o cabeçalho à sua requisição. |
+| Backend | Valida credenciais, emite e verifica o JWT, controla o acesso às operações e processa o acesso ao banco. A validação local da sessão serve à navegação. A autorização efetiva ocorre na API. |
+| Encerramento da sessão | O logout exclui a sessão local. O cliente atual opera sem renovação automática ou revogação do JWT no logout. |
+
+Credenciais e segredos do backend ficam fora do aplicativo. A restauração descarta sessões inválidas e bloqueia o acesso se o armazenamento seguro falhar. Uma sessão incompatível após a atualização pode exigir novo login. [Guia de segurança do repositório](docs/seguranca.md)
 
 ## Git Flow e colaboração
 
-`main` representa produção e `develop` integração/homologação. Ambas são protegidas; trabalhe em branches próprias e nunca faça commit diretamente nelas.
+**`feature/*` → `develop` → `main`**
 
-Antes de cada tarefa, com o diretório de trabalho limpo:
+A `main` é a branch estável. A `develop` recebe integração e homologação. Ambas são protegidas no fluxo da equipe. Cada integrante trabalha em uma branch própria, abre um Pull Request para `develop` e solicita revisão de outro integrante. O merge ocorre após as validações e a revisão. A promoção para `main` também passa por Pull Request.
+
+Com o diretório de trabalho limpo, atualize a base antes de criar uma branch.
 
 ```powershell
 git switch develop
-git pull --ff-only origin develop
+git fetch origin
+git merge --ff-only origin/develop
 git switch -c feature/nome-da-tarefa
 ```
 
-Cada integrante deve manter sua própria branch e combinar a responsabilidade pelas telas para reduzir conflitos. Instale dependências com `npm ci`; para dependências nativas, prefira `npx expo install nome-do-pacote` e versione `package-lock.json` junto com `package.json`.
+Use Conventional Commits, por exemplo `docs: atualiza instruções de homologação`. Descreva no PR as mudanças, os testes e as limitações encontradas. É proibido usar force push em branches compartilhadas. Preserve fora dos commits arquivos `.env`, credenciais, bancos locais, `node_modules`, `.expo` e artefatos de build.
 
-Valide a alteração, faça commits na feature e publique com `git push -u origin feature/nome-da-tarefa`. Abra um Pull Request com destino **develop** e solicite revisão de outro integrante. Promoções para `main` devem passar pelo fluxo de revisão da equipe. Não use force push nas branches compartilhadas.
+## Gerenciamento do projeto
 
-Não versione `.env`, credenciais, bancos locais, `node_modules`, `.expo` ou builds.
+A equipe organiza as entregas no Jira com Kanban. Cada tarefa tem um responsável. A branch, os commits e o Pull Request no GitHub registram a implementação. Referencie a tarefa do Jira no PR e anexe as evidências de revisão ou homologação ao cartão antes de concluí-lo.
 
-## Validação manual antes do PR
+**A Fazer → Em Andamento → Em Revisão/Teste → Concluído**
 
-- Confirmar a abertura do aplicativo no Expo Go SDK 58.
-- No modo `mock`, testar credenciais válidas e inválidas, acesso às quatro abas, persistência após reiniciar, logout e bloqueio após sair.
-- No modo `api`, assim que o banco estiver disponível, confirmar login válido e inválido, restauração de sessão e navegação protegida.
-- Verificar em dispositivo Android se os textos e a barra inferior permanecem visíveis, inclusive com fonte ampliada.
-- Registrar no PR o dispositivo e a versão do sistema usados. A exportação do bundle não comprova o funcionamento nativo.
+## Testes e qualidade
 
-Referências: [Expo e TypeScript](https://docs.expo.dev/guides/typescript/) e [instalação do React Navigation](https://reactnavigation.org/docs/getting-started/).
+Execute os comandos a partir da raiz, depois de instalar as dependências do lockfile da branch usada.
 
-## Compatibilidade com Expo Go
+```powershell
+npm.cmd test
+npx.cmd tsc --noEmit
+npx.cmd expo install --check
+npx.cmd expo-doctor
+npm.cmd audit
+```
 
-Execute `npx expo start --go --clear`: `--go` seleciona o Expo Go e `--clear` limpa o cache do Metro. Valide as quatro abas e o fluxo de autenticação no aparelho; as verificações automáticas não substituem esse teste.
+| Ambiente | O que verificar |
+| --- | --- |
+| Suíte Node.js | Validação de formulários, sessões, Dashboard, movimentações e contrato do vínculo com WhatsApp. Parte dos testes simula HTTP. |
+| Expo Go | Navegação, login e cadastro, rejeição de credenciais, Dashboard vazio e preenchido, formulários, filtros, busca e logout. No modo mock, valide apenas o fluxo demonstrativo. |
+| Dispositivo físico | Abertura e atualização do APK, persistência após reiniciar, rede móvel ou Wi-Fi, teclado, fontes ampliadas e operação de cópia do código de vínculo. |
+| Emulador Android | Instalação, abertura e navegação com o APK, além da compatibilidade com a versão Android do dispositivo virtual. |
+| API e banco de teste | Valide cadastro e autenticação reais, persistência de movimentações, isolamento entre contas e vínculo com um número autorizado. Remova somente os dados criados pelo teste. |
 
-Antes de iniciar, confirme `node -v` na versão 24 LTS. Se utilizar um Node portátil, execute o CLI do npm/npx explicitamente com esse executável para evitar que o launcher do Windows utilize o Node global.
+Registre o commit, o perfil, o identificador do build, o ambiente da API, o aparelho ou emulador e os cenários executados. O resultado do `npm audit` depende das dependências e dos avisos disponíveis no momento da execução. Analise o impacto antes de aplicar correções automáticas.
 
-O projeto está em Expo SDK 58 e não requer `expo-dev-client` nem pastas nativas geradas.
+**Evidências históricas do projeto.** O PR #9 foi integrado à `develop` no commit `1bc6814`. A equipe registrou TypeScript sem erros e 20 de 20 verificações do Expo Doctor aprovadas na branch de integração, além da geração de um APK pelo EAS e da sua instalação e execução no emulador Android. Para homologar outro APK, vincule novas evidências ao commit e ao artefato testados.
 
-## Pendências conhecidas da base
+## Limitações e melhorias futuras
 
-- O login JWT real ainda não foi validado funcionalmente devido à indisponibilidade temporária do MySQL da Aiven.
-- O backend não possui refresh token nem revogação de JWT.
-- O logout é local e não invalida um token no servidor.
-- O `httpClient` atual não adiciona `Authorization: Bearer` automaticamente às requisições protegidas.
-- Na preparação inicial, `npm audit` reportou 15 alertas altos na cadeia Expo/Metro. Acompanhar as atualizações do ecossistema e reavaliar antes de publicar uma versão de produção. Não executar `npm audit fix --force` sem avaliar a compatibilidade.
+| Limitação atual | Melhoria proposta |
+| --- | --- |
+| A suíte existente cobre contratos e lógica com testes automatizados, incluindo respostas simuladas. | Ampliar a cobertura com testes de integração e ponta a ponta. Medir desempenho no aplicativo e carga na API. |
+| A sessão do cliente não conta com renovação automática e o logout é local. | Avaliar renovação segura e revogação de sessão com o backend. |
+| A disponibilidade do vínculo depende da configuração do WhatsApp no servidor. | Registrar o fluxo completo de homologação do número, do webhook e da confirmação do lançamento. |
+| A homologação histórica citada é Android. | Validar o comportamento e a experiência em dispositivos iOS e ampliar testes de acessibilidade. |
+
+Reavalie os avisos das dependências antes de distribuir novas versões. Os guias em `docs/` registram decisões e contratos de etapas anteriores. Confira o código e a implantação antes de aplicar instruções históricas sobre o backend.
+
+## Screenshots
+
+As capturas serão adicionadas em `docs/images/` após a homologação da variante apresentada à banca. Estão previstas as telas de Login, Dashboard, Receitas, Despesas, Movimentações e WhatsApp. Use uma conta de demonstração e oculte dados pessoais e códigos de vínculo.
+
+## Links úteis
+
+| Recurso | Endereço |
+| --- | --- |
+| Repositório Mobile | [MeuControleFinanceiroMobile no GitHub](https://github.com/wesleytech015/MeuControleFinanceiroMobile) |
+| Repositório Web e backend | [MeuControleFinanceiroWeb no GitHub](https://github.com/wesleytech015/MeuControleFinanceiroWeb) |
+| Aplicação Web | [MeuControle Financeiro Pessoal na Vercel](https://meucontrolefinanceiroweb.vercel.app/) |
+| API REST | [URL base no Render](https://meucontrolefinanceiroweb.onrender.com/api) |
+| Projeto Expo EAS | [MeuControleFinanceiroMobile no Expo](https://expo.dev/accounts/wesleysouza015/projects/meu-controle-financeiro-mobile) |
+| Documentação Mobile | [Autenticação](docs/autenticacao-mobile.md) · [Dashboard](docs/dashboard-mobile.md) · [Segurança](docs/seguranca.md) · [Rotinas do repositório](skills.md) |
