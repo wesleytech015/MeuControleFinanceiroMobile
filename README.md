@@ -35,7 +35,7 @@
 
 O MeuControle Financeiro Pessoal ajuda a registrar receitas e despesas e a acompanhar o saldo da conta. A solução começou como uma planilha Excel, evoluiu para uma aplicação Web, ganhou um aplicativo Mobile e incorporou um canal de lançamento pelo WhatsApp.
 
-O diferencial é poder usar os três canais com o mesmo backend e banco de dados. Este repositório mantém o aplicativo Mobile e sua configuração de distribuição. A documentação descreve a integração em `develop` após o PR #9. Checkouts anteriores, como `feature/build-apk`, podem ter versões diferentes das dependências e ainda carecer da aba WhatsApp, da pesquisa no histórico e dos filtros incorporados pelo PR.
+O diferencial é poder usar os três canais com o mesmo backend e banco de dados. Este repositório mantém o aplicativo Mobile e sua configuração de distribuição. A documentação descreve a integração em `develop`.
 
 ## Problema e solução
 
