@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
+import * as Clipboard from 'expo-clipboard';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useAuth } from '../context/AuthContext';
 import { createWhatsAppPairing, getWhatsAppStatus, unlinkWhatsApp, type WhatsAppPairing, type WhatsAppStatus } from '../services/whatsappService';
@@ -13,6 +14,7 @@ export function WhatsAppScreen() {
   const [number, setNumber] = useState('');
   const [pairing, setPairing] = useState<WhatsAppPairing | null>(null);
   const [error, setError] = useState('');
+  const [copyMessage, setCopyMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [confirmingRemove, setConfirmingRemove] = useState(false);
   const [revision, setRevision] = useState(0);
@@ -27,7 +29,7 @@ export function WhatsAppScreen() {
   useFocusEffect(useCallback(() => {
     const controller = new AbortController();
     generation.current += 1;
-    setPairing(null); setStatus(null); setError(''); setNumber(''); setConfirmingRemove(false);
+    setPairing(null); setStatus(null); setError(''); setCopyMessage(''); setNumber(''); setConfirmingRemove(false);
     if (!token) { setBusy(false); return () => { generation.current += 1; controller.abort(); }; }
     setBusy(true);
     getWhatsAppStatus(token, controller.signal)
@@ -40,10 +42,19 @@ export function WhatsAppScreen() {
   const create = async () => {
     if (!token || busy) return;
     const requestGeneration = generation.current;
-    setBusy(true); setError(''); setPairing(null);
+    setBusy(true); setError(''); setCopyMessage(''); setPairing(null);
     try { const result = await createWhatsAppPairing(token, number.trim()); if (generation.current === requestGeneration) setPairing(result); }
     catch (cause) { if (generation.current === requestGeneration) setError(getWhatsAppErrorMessage(cause)); }
     finally { if (generation.current === requestGeneration) setBusy(false); }
+  };
+  const copyPairing = async () => {
+    if (!pairing) return;
+    try {
+      const copied = await Clipboard.setStringAsync(pairing.comando);
+      setCopyMessage(copied ? 'Mensagem copiada.' : 'Não foi possível copiar. Selecione a mensagem e copie manualmente.');
+    } catch {
+      setCopyMessage('Não foi possível copiar. Selecione a mensagem e copie manualmente.');
+    }
   };
   const remove = async () => {
     if (!token || busy) return;
@@ -72,6 +83,8 @@ export function WhatsAppScreen() {
           {pairing && <View style={styles.instructions}>
             <Text style={styles.copy}>Envie a mensagem abaixo pelo WhatsApp informado para o número do projeto. O código vale por {Math.floor(pairing.expiraEmSegundos / 60)} minutos e deve ser mantido em sigilo.</Text>
             <Text selectable style={styles.code}>{pairing.comando}</Text>
+            <Button label="Copiar mensagem" disabled={busy} onPress={() => void copyPairing()} />
+            {!!copyMessage && <Text accessibilityRole="alert" style={styles.copy}>{copyMessage}</Text>}
             <Button label="Já enviei — atualizar status" disabled={busy} onPress={() => setRevision(value => value + 1)} />
           </View>}
         </>}
